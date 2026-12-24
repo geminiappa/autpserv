@@ -172,7 +172,7 @@ async def send_start_screen(user_id):
         me=await tg("getMe")
         if me.get("ok"):
             BOT_USERNAME=me["result"].get("username","")
-    username="@"+BOT_USERNAME if BOT_USERNAME else "@AutpServ"
+    username="@"+BOT_USERNAME if BOT_USERNAME else "@your_bot_username"
     web_button={"text":"AutpServ","web_app":{"url":WEBAPP_URL}} if WEBAPP_URL else {"text":"AutpServ","url":"https://t.me/"+BOT_USERNAME}
     keyboard={"inline_keyboard":[
         [
@@ -180,7 +180,7 @@ async def send_start_screen(user_id):
             {"text":"Подключиться","url":"tg://settings/edit","style":"success"}
         ],
         [web_button],
-        [{"text":"Поддержка","url":"https://t.me/fakeizz"}]
+        [{"text":"Открыть настройки автоответчика","web_app":{"url":WEBAPP_URL}}] if WEBAPP_URL else []
     ]}
     message=(
         "<b>AutpServ — ничего не пропадёт.</b>\n\n"
@@ -191,7 +191,7 @@ async def send_start_screen(user_id):
         "<b>Как подключить</b>\n"
         "<blockquote>1. Скопируйте юзернейм кнопкой ниже.\n"
         "2. Нажмите «Подключиться» → «Автоматизация чатов».\n"
-        "3. Вставьте юзернейм, выберите AutpServ и разрешите доступ к сообщениям.</blockquote>"
+        "3. Вставьте юзернейм, выберите AutpServ и разрешите доступ к сообщениям и отправку сообщений от имени аккаунта (can_reply).</blockquote>"
     )
     return await tg("sendMessage",{"chat_id":user_id,"text":message,"parse_mode":"HTML","reply_markup":keyboard})
 
