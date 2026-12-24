@@ -10,7 +10,7 @@ services:
       - key: BOT_TOKEN
         sync: false
       - key: BOT_USERNAME
-        value: AutpServBot
+        sync: false
       - key: DATABASE_URL
         sync: false
       - key: WEBHOOK_URL
