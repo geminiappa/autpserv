@@ -1,6 +1,7 @@
 import difflib
 import os, json, hmac, hashlib, time, urllib.parse, logging, mimetypes, html
 from datetime import datetime
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
@@ -90,6 +91,9 @@ def init_db():
             created_at BIGINT NOT NULL DEFAULT 0,
             updated_at BIGINT NOT NULL DEFAULT 0)""")
         c.execute("CREATE INDEX IF NOT EXISTS idx_autoresponder_rules_owner ON autoresponder_rules(owner_id,enabled,priority)")
+        c.execute("ALTER TABLE autoresponder_settings ADD COLUMN IF NOT EXISTS schedule_enabled BOOLEAN NOT NULL DEFAULT FALSE")
+        c.execute("ALTER TABLE autoresponder_settings ADD COLUMN IF NOT EXISTS schedule_timezone TEXT NOT NULL DEFAULT 'UTC'")
+        c.execute("ALTER TABLE autoresponder_settings ADD COLUMN IF NOT EXISTS schedule_intervals JSONB NOT NULL DEFAULT '[]'::jsonb")
         c.execute("""CREATE TABLE IF NOT EXISTS autoresponder_reply_log (
             owner_id BIGINT NOT NULL,
             chat_id BIGINT NOT NULL,
@@ -387,6 +391,34 @@ async def save_message(m,edited=False):
 
 
 
+def schedule_allows_reply(timezone_name, intervals):
+    try:
+        now = datetime.now(ZoneInfo(str(timezone_name or "UTC")))
+    except (ZoneInfoNotFoundError, ValueError, TypeError):
+        log.warning("Invalid autoresponder timezone %r; schedule is inactive", timezone_name)
+        return False
+    current = now.hour * 60 + now.minute
+    today = now.weekday()
+    for item in intervals if isinstance(intervals, list) else []:
+        try:
+            days = {int(day) for day in item.get("days", []) if 0 <= int(day) <= 6}
+            sh, sm = (int(x) for x in str(item["start"]).split(":"))
+            eh, em = (int(x) for x in str(item["end"]).split(":"))
+            start, end = sh * 60 + sm, eh * 60 + em
+            if not days or not (0 <= sh <= 23 and 0 <= eh <= 23 and 0 <= sm <= 59 and 0 <= em <= 59) or start == end:
+                continue
+        except (KeyError, TypeError, ValueError):
+            continue
+        if start < end and today in days and start <= current < end:
+            return True
+        if start > end:
+            if today in days and current >= start:
+                return True
+            if (today - 1) % 7 in days and current < end:
+                return True
+    return False
+
+
 async def process_autoresponder(message):
     """Reply through the owner's Telegram Business connection; only incoming private chats."""
     connection_id=message.get("business_connection_id")
@@ -411,6 +443,8 @@ async def process_autoresponder(message):
     with db() as c:
         settings=c.execute("SELECT * FROM autoresponder_settings WHERE owner_id=?",(owner,)).fetchone()
         if not settings or not settings["enabled"]:
+            return
+        if settings.get("schedule_enabled") and not schedule_allows_reply(settings.get("schedule_timezone"), settings.get("schedule_intervals") or []):
             return
         rules=c.execute("SELECT * FROM autoresponder_rules WHERE owner_id=? AND enabled=TRUE ORDER BY priority ASC,id ASC",(owner,)).fetchall()
     normalized=raw_text.casefold()
@@ -767,10 +801,10 @@ async def set_notification_settings(request:Request):
 async def get_autoresponder(request:Request):
     u=await auth(request)
     with db() as c:
-        settings=c.execute("SELECT enabled,default_enabled,default_text,cooldown_minutes FROM autoresponder_settings WHERE owner_id=?",(u["id"],)).fetchone()
+        settings=c.execute("SELECT enabled,default_enabled,default_text,cooldown_minutes,schedule_enabled,schedule_timezone,schedule_intervals FROM autoresponder_settings WHERE owner_id=?",(u["id"],)).fetchone()
         rules=c.execute("SELECT id,trigger_type,trigger_value,reply_text,enabled,priority FROM autoresponder_rules WHERE owner_id=? ORDER BY priority,id",(u["id"],)).fetchall()
     if not settings:
-        settings={"enabled":False,"default_enabled":True,"default_text":"Привет! 👋 Это автоматический помощник. Хозяин сейчас отошёл и скоро вернётся. Он увидит твоё сообщение и ответит, как только сможет.","cooldown_minutes":1440}
+        settings={"enabled":False,"default_enabled":True,"default_text":"Привет! 👋 Это автоматический помощник. Хозяин сейчас отошёл и скоро вернётся. Он увидит твоё сообщение и ответит, как только сможет.","cooldown_minutes":1440,"schedule_enabled":False,"schedule_timezone":"UTC","schedule_intervals":[]}
     return {"settings":dict(settings),"rules":[dict(x) for x in rules]}
 
 @app.post("/api/autoresponder")
@@ -783,6 +817,30 @@ async def save_autoresponder(request:Request):
     if len(default_text)>1000: raise HTTPException(422,"Текст автоответа не должен превышать 1000 символов")
     try: cooldown=max(1,min(10080,int(body.get("cooldown_minutes",1440))))
     except (TypeError,ValueError): cooldown=1440
+    schedule_enabled=body.get("schedule_enabled") is True
+    schedule_timezone=str(body.get("schedule_timezone") or "UTC").strip()
+    try:
+        ZoneInfo(schedule_timezone)
+    except (ZoneInfoNotFoundError, ValueError):
+        raise HTTPException(422,"Укажи корректный часовой пояс IANA, например Europe/Moscow")
+    intervals=body.get("schedule_intervals") or []
+    if not isinstance(intervals,list) or len(intervals)>100:
+        raise HTTPException(422,"Можно добавить не более 100 интервалов расписания")
+    clean_intervals=[]
+    for item in intervals:
+        try:
+            days=sorted({int(day) for day in item.get("days",[])})
+            start=str(item.get("start") or "")
+            end=str(item.get("end") or "")
+            sh,sm=(int(x) for x in start.split(":"))
+            eh,em=(int(x) for x in end.split(":"))
+            if not days or any(day<0 or day>6 for day in days) or not (0<=sh<=23 and 0<=eh<=23 and 0<=sm<=59 and 0<=em<=59) or start==end:
+                raise ValueError()
+        except (AttributeError,TypeError,ValueError):
+            raise HTTPException(422,"Проверь дни и время каждого интервала расписания")
+        clean_intervals.append({"days":days,"start":start,"end":end})
+    if schedule_enabled and not clean_intervals:
+        raise HTTPException(422,"Добавь хотя бы один интервал или выключи расписание")
     rules=body.get("rules") or []
     if not isinstance(rules,list) or len(rules)>50: raise HTTPException(422,"Можно создать не более 50 правил")
     allowed={"command","keyword","contains","exact"}
@@ -798,11 +856,12 @@ async def save_autoresponder(request:Request):
     if enabled and default_enabled and not default_text: raise HTTPException(422,"Укажи текст стандартного автоответа")
     now=int(time.time())
     with db() as c:
-        c.execute("""INSERT INTO autoresponder_settings(owner_id,enabled,default_enabled,default_text,cooldown_minutes,updated_at)
-            VALUES(?,?,?,?,?,?) ON CONFLICT(owner_id) DO UPDATE SET enabled=EXCLUDED.enabled,
+        c.execute("""INSERT INTO autoresponder_settings(owner_id,enabled,default_enabled,default_text,cooldown_minutes,schedule_enabled,schedule_timezone,schedule_intervals,updated_at)
+            VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(owner_id) DO UPDATE SET enabled=EXCLUDED.enabled,
             default_enabled=EXCLUDED.default_enabled,default_text=EXCLUDED.default_text,
-            cooldown_minutes=EXCLUDED.cooldown_minutes,updated_at=EXCLUDED.updated_at""",
-            (u["id"],enabled,default_enabled,default_text,cooldown,now))
+            cooldown_minutes=EXCLUDED.cooldown_minutes,schedule_enabled=EXCLUDED.schedule_enabled,
+            schedule_timezone=EXCLUDED.schedule_timezone,schedule_intervals=EXCLUDED.schedule_intervals,updated_at=EXCLUDED.updated_at""",
+            (u["id"],enabled,default_enabled,default_text,cooldown,schedule_enabled,schedule_timezone,Jsonb(clean_intervals),now))
         c.execute("DELETE FROM autoresponder_rules WHERE owner_id=?",(u["id"],))
         for kind,trigger,reply,active,priority in clean:
             c.execute("INSERT INTO autoresponder_rules(owner_id,trigger_type,trigger_value,reply_text,enabled,priority,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)",
