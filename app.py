@@ -591,7 +591,7 @@ async def overview(request:Request):
             counts[key]=c.execute(sql,(uid,)).fetchone()["n"]
         conns=[dict(x) for x in c.execute("SELECT id,username,first_name,enabled,rights,updated_at FROM connections WHERE owner_id=? ORDER BY updated_at DESC",(uid,)).fetchall()]
     connected=any(bool(x.get("enabled")) and bool((x.get("rights") or {}).get("can_read_messages")) for x in conns)
-    return {"user":u,"stats":counts,"connections":conns,"connection_status":{"connected":connected,"ever_connected":bool(conns),"updated_at":max((int(x.get("updated_at") or 0) for x in conns),default=0),"bot_username":"@dxglgramBot"}}
+    return {"user":u,"stats":counts,"connections":conns,"connection_status":{"connected":connected,"ever_connected":bool(conns),"updated_at":max((int(x.get("updated_at") or 0) for x in conns),default=0),"bot_username":"@"+BOT_USERNAME if BOT_USERNAME else None}}
 
 @app.get("/api/chats")
 async def chats(request:Request):
