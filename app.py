@@ -20,7 +20,7 @@ OWNER_IDS={int(x.strip()) for x in os.getenv("OWNER_IDS","").split(",") if x.str
 API=f"https://api.telegram.org/bot{TOKEN}"
 EMOJI_SET_NAME="matrixmod_emoji_v1_by_MatrixGram_bot"
 CUSTOM_EMOJI={}
-app=FastAPI(title="AutpServ")
+app=FastAPI(title="dxglgram")
 app.mount("/static",StaticFiles(directory="static"),name="static")
 
 class DB:
@@ -173,7 +173,7 @@ async def send_start_screen(user_id):
         if me.get("ok"):
             BOT_USERNAME=me["result"].get("username","")
     username="@"+BOT_USERNAME if BOT_USERNAME else "@your_bot_username"
-    web_button={"text":"AutpServ","web_app":{"url":WEBAPP_URL}} if WEBAPP_URL else {"text":"AutpServ","url":"https://t.me/"+BOT_USERNAME}
+    web_button={"text":"dxglgram","web_app":{"url":WEBAPP_URL}} if WEBAPP_URL else {"text":"dxglgram","url":"https://t.me/"+BOT_USERNAME}
     keyboard={"inline_keyboard":[
         [
             {"text":"Скопировать юзернейм","copy_text":{"text":username}},
@@ -183,7 +183,7 @@ async def send_start_screen(user_id):
         [{"text":"Открыть настройки автоответчика","web_app":{"url":WEBAPP_URL}}] if WEBAPP_URL else []
     ]}
     message=(
-        "<b>AutpServ — ничего не пропадёт.</b>\n\n"
+        "<b>dxglgram — ничего не пропадёт.</b>\n\n"
         "Сохраняем историю изменений и удалённых сообщений из подключённых чатов.\n\n"
         "• <b>7 изменённых сообщений</b> — история правок текста и подписей\n"
         "• <b>Одноразовые</b> — сохраняем медиа, если на него ответить\n"
@@ -191,7 +191,7 @@ async def send_start_screen(user_id):
         "<b>Как подключить</b>\n"
         "<blockquote>1. Скопируйте юзернейм кнопкой ниже.\n"
         "2. Нажмите «Подключиться» → «Автоматизация чатов».\n"
-        "3. Вставьте юзернейм, выберите AutpServ и разрешите доступ к сообщениям и отправку сообщений от имени аккаунта (can_reply).</blockquote>"
+        "3. Вставьте юзернейм, выберите dxglgram и разрешите доступ к сообщениям и отправку сообщений от имени аккаунта (can_reply).</blockquote>"
     )
     return await tg("sendMessage",{"chat_id":user_id,"text":message,"parse_mode":"HTML","reply_markup":keyboard})
 
@@ -283,7 +283,7 @@ async def send_bytes_to_owner(owner, media_type, data, mime, filename, caption):
     methods={"photo":("sendPhoto","photo"),"video":("sendVideo","video"),"animation":("sendAnimation","animation"),"voice":("sendVoice","voice"),"video_note":("sendVideoNote","video_note"),"audio":("sendAudio","audio"),"document":("sendDocument","document"),"sticker":("sendDocument","document")}
     method,key=methods.get(media_type,("sendDocument","document"))
     if media_type in ("video_note","sticker"):
-        note=await send_notice(owner,caption[:3500] if caption else "AutpServ сохранил одноразовое медиа.")
+        note=await send_notice(owner,caption[:3500] if caption else "dxglgram сохранил одноразовое медиа.")
         if not note.get("ok"): log.warning("Could not send archive context: %s",note.get("description"))
     data_fields={"chat_id":str(owner)}
     if media_type not in ("video_note","sticker") and caption:
@@ -325,7 +325,7 @@ async def archive_replied_media(reply, chat, owner):
         where=chat_label(chat)
         when=fmt_time(reply.get("date"))
         who=name+(f" (@{sender['username']})" if sender.get("username") else "")
-        note=f"Сохранено медиа из ответа\n\nЧат: {where}\nОт: {who}\nКогда: {when}\n\nОригинал сохранён в архив AutpServ."
+        note=f"Сохранено медиа из ответа\n\nЧат: {where}\nОт: {who}\nКогда: {when}\n\nОригинал сохранён в архив dxglgram."
         if notification_enabled(owner,"one_time_media"):
             await send_bytes_to_owner(owner,media,data,mime,filename,note)
 
@@ -509,24 +509,24 @@ async def handle_update(u):
                                 await send_html_notice(owner,notice_html,notice)
                     else:
                         if notification_enabled(owner,"deleted"):
-                            await notify_owner(owner,f'🗑 Удалено сообщение\n\n💬 Чат: {chat_id}\n🕒 Удалено: {fmt_time(int(time.time()))}\nID сообщения: {mid}\n\nОригинал не был в архиве AutpServ.')
+                            await notify_owner(owner,f'🗑 Удалено сообщение\n\n💬 Чат: {chat_id}\n🕒 Удалено: {fmt_time(int(time.time()))}\nID сообщения: {mid}\n\nОригинал не был в архиве dxglgram.')
     m=u.get("message")
     if m and m.get("chat",{}).get("type")=="private":
         command=m.get("text","").split(maxsplit=1)[0].split("@")[0] if m.get("text","") else ""
         if command=="/support":
             await tg("sendMessage",{
                 "chat_id":m["from"]["id"],
-                "text":"Нужна помощь с AutpServ? Напишите в поддержку — @autpserv_support. Постараемся разобраться и помочь.",
+                "text":"Нужна помощь с dxglgram? Напишите в поддержку — @autpserv_support. Постараемся разобраться и помочь.",
                 "reply_markup":{"inline_keyboard":[[{"text":"Написать в поддержку","url":"https://t.me/fakeizz"}]]}
             })
             return
     if m and m.get("chat",{}).get("type")=="private" and m.get("text","").startswith("/start") and m.get("text","").split(maxsplit=1)[0].split("@")[0]=="/start":
         user_id=m["from"]["id"]
         if WEBAPP_URL:
-            menu={"type":"web_app","text":"AutpServ","web_app":{"url":WEBAPP_URL}}
+            menu={"type":"web_app","text":"dxglgram","web_app":{"url":WEBAPP_URL}}
             configured=await tg("setChatMenuButton",{"chat_id":user_id,"menu_button":menu})
             if not configured.get("ok"):
-                log.warning("Could not set AutpServ chat menu button for %s: %s",user_id,configured.get("description","Telegram error"))
+                log.warning("Could not set dxglgram chat menu button for %s: %s",user_id,configured.get("description","Telegram error"))
         await send_start_screen(user_id)
 
 @app.on_event("startup")
@@ -534,9 +534,9 @@ async def startup():
     init_db()
     global CUSTOM_EMOJI
     if TOKEN and WEBAPP_URL:
-        menu_result=await tg("setChatMenuButton",{"menu_button":{"type":"web_app","text":"AutpServ","web_app":{"url":WEBAPP_URL}}})
+        menu_result=await tg("setChatMenuButton",{"menu_button":{"type":"web_app","text":"dxglgram","web_app":{"url":WEBAPP_URL}}})
         if not menu_result.get("ok"):
-            log.warning("Could not set default AutpServ menu button: %s",menu_result.get("description","Telegram error"))
+            log.warning("Could not set default dxglgram menu button: %s",menu_result.get("description","Telegram error"))
     if TOKEN:
         pack=await tg("getStickerSet",{"name":EMOJI_SET_NAME})
         if pack.get("ok"):
@@ -591,7 +591,7 @@ async def overview(request:Request):
             counts[key]=c.execute(sql,(uid,)).fetchone()["n"]
         conns=[dict(x) for x in c.execute("SELECT id,username,first_name,enabled,rights,updated_at FROM connections WHERE owner_id=? ORDER BY updated_at DESC",(uid,)).fetchall()]
     connected=any(bool(x.get("enabled")) and bool((x.get("rights") or {}).get("can_read_messages")) for x in conns)
-    return {"user":u,"stats":counts,"connections":conns,"connection_status":{"connected":connected,"ever_connected":bool(conns),"updated_at":max((int(x.get("updated_at") or 0) for x in conns),default=0),"bot_username":"@AutpServBot"}}
+    return {"user":u,"stats":counts,"connections":conns,"connection_status":{"connected":connected,"ever_connected":bool(conns),"updated_at":max((int(x.get("updated_at") or 0) for x in conns),default=0),"bot_username":"@dxglgramBot"}}
 
 @app.get("/api/chats")
 async def chats(request:Request):
