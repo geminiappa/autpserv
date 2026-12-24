@@ -1,10 +1,10 @@
-# AutpServ
+# dxglgram
 
 Telegram Business message archive with a Telegram Mini App dashboard. Backend: FastAPI + Neon PostgreSQL.
 
 ## What Telegram allows
 
-The bot archives messages only after the account owner explicitly connects it through Telegram Business and grants access to selected chats. Telegram sends business_message, edited_business_message, and deleted_business_messages updates. A deletion update contains message IDs, not the deleted message body or media. AutpServ can show the original only if it was received and stored before deletion. It cannot recover messages from before connection, inaccessible chats, or self-destructing media Telegram does not expose.
+The bot archives messages only after the account owner explicitly connects it through Telegram Business and grants access to selected chats. Telegram sends business_message, edited_business_message, and deleted_business_messages updates. A deletion update contains message IDs, not the deleted message body or media. dxglgram can show the original only if it was received and stored before deletion. It cannot recover messages from before connection, inaccessible chats, or self-destructing media Telegram does not expose.
 
 ## Features
 
@@ -24,7 +24,7 @@ The bot archives messages only after the account owner explicitly connects it th
 4. Set BOT_TOKEN, DATABASE_URL, WEBHOOK_URL, WEBAPP_URL, OWNER_IDS and BOT_USERNAME in Render environment variables. Use a strong WEBHOOK_SECRET.
 5. WEBHOOK_URL must be https://YOUR-SERVICE.onrender.com/webhook and WEBAPP_URL must be https://YOUR-SERVICE.onrender.com.
 6. In BotFather configure the bot's Main Mini App URL to WEBAPP_URL.
-7. In Telegram Business settings connect AutpServ, select the chats it may access, and grant message access and permission to send messages on behalf of the business account (`can_reply`).
+7. In Telegram Business settings connect dxglgram, select the chats it may access, and grant message access and permission to send messages on behalf of the business account (`can_reply`).
 8. Open the bot and press Start, then open the Mini App.
 
 ## Local development
